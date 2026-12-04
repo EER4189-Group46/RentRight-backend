@@ -129,3 +129,50 @@ export const validateAuth = {
     next();
   },
 };
+
+export const REVIEW_COMMENT_MIN_LENGTH = 10;
+export const REVIEW_COMMENT_MAX_LENGTH = 1000;
+
+/**
+ * Validation middlewares for item reviews (FR-6.7).
+ */
+export const validateReview = {
+  /**
+   * Validate review submission payload and normalise its values.
+   * Expected body: { rental_request_id, rating (integer 1-5), comment (10-1000 chars) }
+   */
+  create(req, res, next) {
+    const { rental_request_id, rating, comment } = req.body || {};
+    const errors = {};
+
+    const rentalId = Number(rental_request_id);
+    if (rental_request_id === undefined || rental_request_id === null || rental_request_id === '') {
+      errors.rental_request_id = 'Please select the completed rental you are reviewing.';
+    } else if (!Number.isInteger(rentalId) || rentalId <= 0) {
+      errors.rental_request_id = 'Invalid rental selected.';
+    }
+
+    const ratingValue = Number(rating);
+    if (rating === undefined || rating === null || rating === '' || typeof rating === 'boolean') {
+      errors.rating = 'Please select a rating between 1 and 5 stars.';
+    } else if (!Number.isInteger(ratingValue) || ratingValue < 1 || ratingValue > 5) {
+      errors.rating = 'Rating must be a whole number between 1 and 5.';
+    }
+
+    const text = typeof comment === 'string' ? comment.trim() : '';
+    if (typeof comment !== 'string' || !text) {
+      errors.comment = 'Please write a short review.';
+    } else if (text.length < REVIEW_COMMENT_MIN_LENGTH) {
+      errors.comment = `Review must be at least ${REVIEW_COMMENT_MIN_LENGTH} characters long.`;
+    } else if (text.length > REVIEW_COMMENT_MAX_LENGTH) {
+      errors.comment = `Review cannot exceed ${REVIEW_COMMENT_MAX_LENGTH} characters.`;
+    }
+
+    if (Object.keys(errors).length > 0) {
+      return responseUtil.error(res, 'Validation failed. Please check your review.', 400, errors);
+    }
+
+    req.body = { rental_request_id: rentalId, rating: ratingValue, comment: text };
+    next();
+  },
+};

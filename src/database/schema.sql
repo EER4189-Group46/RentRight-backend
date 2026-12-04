@@ -111,3 +111,22 @@ CREATE TABLE IF NOT EXISTS payments (
   INDEX idx_payments_user (user_id),
   INDEX idx_payments_request (rental_request_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 8. Reviews Table (FR-6.7: Renter rates & reviews an item after a completed rental)
+-- One review per completed rental (rental_request_id UNIQUE prevents duplicates).
+CREATE TABLE IF NOT EXISTS reviews (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  rental_request_id INT NOT NULL UNIQUE,
+  item_id INT NOT NULL,
+  renter_id INT NOT NULL,
+  rating TINYINT UNSIGNED NOT NULL,
+  comment TEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT chk_reviews_rating CHECK (rating BETWEEN 1 AND 5),
+  FOREIGN KEY (rental_request_id) REFERENCES rental_requests(id) ON DELETE CASCADE,
+  FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE,
+  FOREIGN KEY (renter_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_reviews_item (item_id),
+  INDEX idx_reviews_renter (renter_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

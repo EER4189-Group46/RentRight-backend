@@ -202,7 +202,24 @@ async function runTests() {
   console.log(`✅ Renter receipt verified in history: "${myReceipt.item_name}" - Rs. ${myReceipt.amount}\n`);
 
   // Step 14: Provider checks Earnings Dashboard
+  // FR-6.8: a paid rental only counts as earnings once the provider marks it completed.
   console.log('Step 14: Provider checks Earnings Dashboard (/api/payments/earnings)');
+  const preCompleteRes = await request('/payments/earnings', {
+    headers: { Authorization: `Bearer ${providerToken}` },
+  });
+  assert.equal(preCompleteRes.status, 200);
+  assert.ok(
+    !preCompleteRes.data.data.payments.some((p) => p.payment_id === paymentReceipt.payment_id),
+    'Paid but not-yet-completed rental must not appear in earnings'
+  );
+
+  const completeRes = await request(`/rental-requests/${createdRequest.id}/status`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${providerToken}` },
+    body: { status: 'completed' },
+  });
+  assert.equal(completeRes.status, 200);
+
   const earningsRes = await request('/payments/earnings', {
     headers: { Authorization: `Bearer ${providerToken}` },
   });

@@ -110,15 +110,20 @@ class PaymentRepository {
   }
 
   /**
-   * Fetch earnings report payments for an item provider.
+   * Fetch earnings for an item provider (FR-6.8).
+   * Only rentals with status 'completed' AND a successful ('completed') payment
+   * are counted. Pending, accepted (in progress), rejected and cancelled
+   * rentals are excluded.
+   * Completion date: rental_requests.updated_at, which is set when the
+   * provider marks the rental as completed.
    * Formatted to match EarningsPage.jsx fields.
-   * @param {number|string} providerId 
+   * @param {number|string} providerId
    * @returns {Promise<Array>}
    */
   async findEarningsByProviderId(providerId) {
     const pool = getPool();
     const query = `
-      SELECT 
+      SELECT
         p.id AS payment_id,
         p.amount,
         p.payment_method,
@@ -127,19 +132,51 @@ class PaymentRepository {
         r.id AS rental_request_id,
         r.start_date,
         r.end_date,
+        r.updated_at AS completed_at,
         i.id AS item_id,
         i.name AS item_name,
+        i.price_per_day,
         renter.name AS renter_name
       FROM payments p
       INNER JOIN rental_requests r ON p.rental_request_id = r.id
       INNER JOIN items i ON r.item_id = i.id
       INNER JOIN users renter ON r.renter_id = renter.id
-      WHERE i.provider_id = ? AND p.status = 'completed'
-      ORDER BY p.created_at DESC
+      WHERE i.provider_id = ?
+        AND p.status = 'completed'
+        AND r.status = 'completed'
+      ORDER BY r.updated_at DESC, p.id DESC
     `;
 
     const [rows] = await pool.execute(query, [providerId]);
-    return rows.map(formatPayment);
+    return rows.map((row) => ({
+      ...formatPayment(row),
+      price_per_day: parseFloat(row.price_per_day),
+    }));
+  }
+
+  /**
+   * Paid rentals that are still in progress (accepted, not yet completed).
+   * Informational only – NOT included in earnings totals.
+   * @param {number|string} providerId
+   * @returns {Promise<{ count: number, amount: number }>}
+   */
+  async findAwaitingCompletionByProviderId(providerId) {
+    const pool = getPool();
+    const [rows] = await pool.execute(
+      `SELECT COUNT(*) AS count, COALESCE(SUM(p.amount), 0) AS amount
+       FROM payments p
+       INNER JOIN rental_requests r ON p.rental_request_id = r.id
+       INNER JOIN items i ON r.item_id = i.id
+       WHERE i.provider_id = ?
+         AND p.status = 'completed'
+         AND r.status = 'accepted'`,
+      [providerId]
+    );
+    const row = rows[0] || {};
+    return {
+      count: parseInt(row.count || 0, 10),
+      amount: parseFloat(row.amount || 0),
+    };
   }
 }
 
