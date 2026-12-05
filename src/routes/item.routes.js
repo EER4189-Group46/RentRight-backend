@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { itemController } from '../controllers/item.controller.js';
 import { authenticateToken, authorizeRoles } from '../middlewares/auth.middleware.js';
+import reviewRoutes from './review.routes.js';
 
 const router = Router();
 
@@ -14,6 +15,9 @@ router.get(
   authorizeRoles('provider', 'admin'),
   itemController.getMine
 );
+
+// Item ratings & reviews (FR-6.7): /api/items/:id/reviews
+router.use('/:id/reviews', reviewRoutes);
 
 // Public single item endpoint
 router.get('/:id', itemController.getById);
