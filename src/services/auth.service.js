@@ -8,6 +8,7 @@ import { config } from '../config/env.js';
 import {
   BadRequestError,
   UnauthorizedError,
+  ForbiddenError,
   ConflictError,
   NotFoundError
 } from '../utils/errors.js';
@@ -102,6 +103,12 @@ class AuthService {
     const isMatch = await passwordUtil.compare(password, user.password_hash);
     if (!isMatch) {
       throw new UnauthorizedError('Invalid email or password.');
+    }
+
+    if (user.status === 'suspended' || user.status === 'banned') {
+      const reasonSuffix = user.status_reason ? ` Reason: ${user.status_reason}` : '';
+      const actionLabel = user.status === 'banned' ? 'permanently banned' : 'suspended';
+      throw new ForbiddenError(`Your account has been ${actionLabel}.${reasonSuffix}`);
     }
 
     const safeUser = sanitizeUser(user);
