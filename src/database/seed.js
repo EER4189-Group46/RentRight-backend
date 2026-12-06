@@ -4,6 +4,20 @@ import { passwordUtil } from '../utils/password.util.js';
 export async function seedDatabaseIfEmpty() {
   const pool = getPool();
 
+  // Always ensure a default Admin account exists for Admin Panel access
+  const [adminRows] = await pool.execute(
+    "SELECT id FROM users WHERE role = 'admin' LIMIT 1"
+  );
+  if (adminRows.length === 0) {
+    const adminPasswordHash = await passwordUtil.hash('admin123');
+    await pool.execute(
+      `INSERT IGNORE INTO users (name, email, password_hash, phone, role, status)
+       VALUES (?, ?, ?, ?, 'admin', 'active')`,
+      ['Platform Admin', 'admin@rentright.lk', adminPasswordHash, '011 234 5678']
+    );
+    console.log('[Seed] Seeded default admin account (admin@rentright.lk / admin123).');
+  }
+
   // Check if categories table has rows
   const [catRows] = await pool.execute('SELECT COUNT(*) AS count FROM categories');
   const catCount = catRows[0].count;
