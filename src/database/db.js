@@ -52,6 +52,24 @@ export async function initDatabase() {
     const schemaPath = path.resolve(__dirname, 'schema.sql');
     const schemaSql = fs.readFileSync(schemaPath, 'utf8');
     await connection.query(schemaSql);
+
+    // Ensure new user status columns exist on pre-existing databases
+    const [statusCols] = await connection.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'users' AND COLUMN_NAME = 'status'`,
+      [config.db.database]
+    );
+    if (statusCols.length === 0) {
+      await connection.query(
+        `ALTER TABLE users
+         ADD COLUMN status ENUM('active', 'suspended', 'banned') NOT NULL DEFAULT 'active' AFTER role,
+         ADD COLUMN status_reason VARCHAR(500) NULL AFTER status,
+         ADD COLUMN status_updated_at TIMESTAMP NULL AFTER status_reason,
+         ADD COLUMN status_updated_by INT NULL AFTER status_updated_at`
+      );
+      console.log('[Database] Migrated users table with account status columns.');
+    }
+
     console.log(`[Database] MySQL connected successfully to database "${config.db.database}" at ${config.db.host}:${config.db.port}`);
   } finally {
     connection.release();
