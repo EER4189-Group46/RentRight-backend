@@ -6,6 +6,7 @@ import itemRoutes from './item.routes.js';
 import rentalRequestRoutes from './rental-request.routes.js';
 import paymentRoutes from './payment.routes.js';
 import messageRoutes from './message.routes.js';
+import adminRoutes from './admin.routes.js';
 
 const apiRouter = Router();
 
@@ -26,6 +27,7 @@ apiRouter.use('/items', itemRoutes);
 apiRouter.use('/rental-requests', rentalRequestRoutes);
 apiRouter.use('/payments', paymentRoutes);
 apiRouter.use('/messages', messageRoutes);
+apiRouter.use('/admin', adminRoutes);
 
 export default apiRouter;
 

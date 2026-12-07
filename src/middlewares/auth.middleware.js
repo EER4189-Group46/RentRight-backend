@@ -22,6 +22,15 @@ export async function authenticateToken(req, res, next) {
       return responseUtil.error(res, 'User session expired or user no longer exists.', 401);
     }
 
+    if (user.status === 'suspended' || user.status === 'banned') {
+      const reasonSuffix = user.status_reason ? ` Reason: ${user.status_reason}` : '';
+      return responseUtil.error(
+        res,
+        `Your account has been ${user.status}.${reasonSuffix}`,
+        403
+      );
+    }
+
     req.user = sanitizeUser(user);
     next();
   } catch (err) {
@@ -47,4 +56,40 @@ export function authorizeRoles(...allowedRoles) {
     }
     next();
   };
+}
+
+/**
+ * Middleware: Verifies elevated admin credentials token (FR-7.2)
+ * before allowing sensitive user-management actions.
+ */
+export function requireAdminElevation(req, res, next) {
+  const verifyToken =
+    req.headers['x-admin-verify-token'] ||
+    (req.body && req.body.adminVerifyToken);
+
+  if (!verifyToken) {
+    return res.status(403).json({
+      success: false,
+      code: 'ADMIN_VERIFICATION_REQUIRED',
+      message: 'Admin credential verification is required before performing user management actions.',
+    });
+  }
+
+  try {
+    const decoded = jwtUtil.verifyToken(verifyToken);
+    if (!decoded.elevated || decoded.id !== req.user?.id || decoded.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        code: 'ADMIN_VERIFICATION_REQUIRED',
+        message: 'Invalid or mismatched elevated admin verification token.',
+      });
+    }
+    next();
+  } catch (err) {
+    return res.status(403).json({
+      success: false,
+      code: 'ADMIN_VERIFICATION_REQUIRED',
+      message: 'Elevated admin verification expired or invalid. Please re-verify your password.',
+    });
+  }
 }
